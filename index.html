@@ -31,7 +31,8 @@ input[type=time]{font:700 1.35rem "Bricolage Grotesque",system-ui,sans-serif;col
 label{display:flex;gap:.5rem;align-items:center;margin:.5rem 0}
 select{font:inherit}
 button:disabled,input:disabled,select:disabled{opacity:.5;cursor:default}
-#locked{display:none}
+#locked{margin:.5rem 0;font-weight:600}
+#locked:empty{display:none}
 #mins{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:1rem}
 #mins div{position:relative;aspect-ratio:1}
 #mins b{position:absolute;left:calc(50% - 1.25px);top:0;width:2.5px;height:16%;transform-origin:50% 312.5%;background:#8884}
@@ -60,11 +61,11 @@ figure{position:relative}
 #cd[hidden]{display:none}
 #num{font-size:min(50vw,14rem);line-height:1;font-variant-numeric:tabular-nums}
 #say{font-size:1.6rem;font-weight:600}
-#bar{display:flex;gap:3px;height:16px;margin:1rem 0 .5rem}
+#bar{display:flex;gap:3px;height:16px;margin:1rem 0 1.75rem}
 #bar i{border-radius:4px;background:linear-gradient(90deg,var(--work) var(--f),#8884 var(--f))}
 #bar i.r{background:linear-gradient(90deg,var(--rest) var(--f),#8884 var(--f))}
 #bar i{position:relative}
-#bar i::after{content:none}
+#bar i::after{content:attr(data-t);position:absolute;top:100%;right:0;font-style:normal;font-size:.85rem}
 #prog #head,#prog #sub{display:none}
 #list li.done{opacity:.4}
 #list li.cur{outline:3px solid var(--ink);font-weight:800}
@@ -74,8 +75,8 @@ button{font:600 1rem "Bricolage Grotesque",system-ui,sans-serif;width:100%;paddi
 ol{list-style:none;padding:0;margin:1rem 0}
 li{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:0 .9rem;margin-bottom:3px;border-radius:6px;background:var(--work);color:var(--on)}
 li.rest{background:var(--rest);color:var(--onrest)}
-li b{display:none}
-#end{display:none}
+li b{font-variant-numeric:tabular-nums}
+#end{font-size:1.5rem;font-weight:800}
 figure{margin:0 0 1rem}
 figure img{display:block;width:100%;height:auto;border-radius:10px}
 #credit{display:block;text-align:right;font-size:.75rem}
@@ -145,10 +146,10 @@ function draw(){
   let t=h*60+m;
   const names=half?["First block","Short break","Last block"]:["First block","Short break","Second block","Long break","Third block","Short break","Last block"];
   $("list").innerHTML=(half?[["Work",work],["Break",15],["Work",work]]:[["Work",work],["Break",15],["Work",work],["Long break",mid],["Work",work],["Break",15],["Work",work]]).map(([n,d],j)=>{
-    t+=d;
-    return `<li class="${n=="Work"?"":"rest"}" style="height:${Math.max(2.4,d/30)}rem"><span>${names[j]}</span></li>`;
+    const a=t;t+=d;
+    return `<li class="${n=="Work"?"":"rest"}" style="height:${Math.max(2.4,d/30)}rem"><span>${names[j]}</span><b>${fmt(a)} – ${fmt(t)}</b></li>`;
   }).join("");
-  $("end").textContent="";
+  $("end").textContent="Done at "+fmt(t);
   try{localStorage.setItem("kg-day",JSON.stringify([v,mid,inc,$("len").value]))}catch(e){}
 }
 const Q=[["While we are postponing, life speeds by.", "Seneca"], ["It is hard to fail, but it is worse never to have tried to succeed.", "Theodore Roosevelt"], ["It is not because things are difficult that we do not dare; it is because we do not dare that they are difficult.", "Seneca"], ["The fault, dear Brutus, is not in our stars, but in ourselves, that we are underlings.", "Shakespeare, Julius Caesar"], ["I am the master of my fate: I am the captain of my soul.", "William Ernest Henley"], ["In the morning when thou risest unwillingly, let this thought be present: I am rising to the work of a human being.", "Marcus Aurelius"]];
@@ -173,8 +174,7 @@ function applyLock(){
   if(!lock)return;
   const left=Math.ceil((lock.end-Date.now())/60000),on=left>0;
   ["start","now","len","mid","inc"].forEach(i=>$(i).disabled=on);
-  $("setup").hidden=on;
-  $("locked").textContent=on?"Locked in. Keep going.":"Day done. You saw it through.";
+  $("locked").textContent=on?"Locked in. "+Math.floor(left/60)+" h "+left%60+" min to go.":"Day done. You saw it through.";
   if(!on)lock=null;
 }
 if(lock&&lock.end>Date.now()){
@@ -227,7 +227,8 @@ function prog(){
   if(Date.now()-L.end>432e5){$("prog").hidden=true;setStatus(IDLE[0],IDLE[1]);return}
   $("prog").hidden=false;
   let before=0;
-  $("bar").innerHTML=seq.map((d,j)=>{const f=Math.min(1,Math.max(0,(e-before)/d))*100;before+=d;return `<i class="${j%2?"r":""}" style="flex:${d};--f:${f}%"></i>`}).join("");
+  const s0=new Date(L.end-total*60000),m0=s0.getHours()*60+s0.getMinutes();
+  $("bar").innerHTML=seq.map((d,j)=>{const f=Math.min(1,Math.max(0,(e-before)/d))*100;before+=d;return `<i class="${j%2?"r":""}" data-t="${j%2?"":fmt(m0+before).slice(0,-3)}" style="flex:${d};--f:${f}%"></i>`}).join("");
   const blocks=Math.floor((i+1)/2);
   const st=statusFor(i,done,half,count);
   setStatus(st[0],st[1]);
@@ -265,7 +266,6 @@ $("reset").addEventListener("click",()=>{
   lock=null;seen=undefined;
   try{localStorage.removeItem("kg-lock")}catch(e){}
   ["start","now","len","mid","inc"].forEach(i=>$(i).disabled=false);
-  $("setup").hidden=false;
   $("prog").hidden=true;$("quit").hidden=true;$("quit").open=false;
   $("scene").style.filter="";$("breath").hidden=true;
   $("why").value="";$("reset").disabled=true;
